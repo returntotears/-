@@ -1,4 +1,90 @@
-if (reloadCompleteTime > -1L && ms - reloadCompleteTime >= 1000L) {
+package com.qwer.visuals.mixin;
+
+import com.qwer.visuals.util.FrameSync;
+import com.qwer.visuals.util.Render2D;
+import com.qwer.visuals.util.ThemeManager;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.SplashOverlay;
+import net.minecraft.resource.ResourceReload;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.MathHelper;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Заменяет ванильный экран загрузки (красный фон + логотип Mojang) на экран Qwer Visuals.
+ * Завершение загрузки и закрытие оверлея выполняет ванильный tick(), здесь только отрисовка.
+ */
+@Mixin(SplashOverlay.class)
+public abstract class SplashOverlayMixin {
+
+    @Shadow @Final private MinecraftClient client;
+    @Shadow @Final private ResourceReload reload;
+    @Shadow @Final private boolean reloading;
+    @Shadow private float progress;
+    @Shadow private long reloadCompleteTime;
+    @Shadow private long reloadStartTime;
+    @Shadow @Final private Consumer<Optional<Throwable>> exceptionHandler;
+
+    @Unique private static final Identifier QV_LOGO = Identifier.of("qwervisuals", "textures/gui/logo.png");
+    @Unique private static final int QV_LOGO_SIZE = 96;
+    @Unique private static final int QV_LOGO_TEX = 512;
+    @Unique private static final float QV_START_Y = -70f;
+    @Unique private static final float QV_SLIDE_SECONDS = 0.45f;
+    @Unique private static final int QV_BAR_W = 160;
+    @Unique private static final int QV_BAR_H = 3;
+    @Unique private static final String QV_TEXT = "Загрузка";
+
+    @Unique private double qwervisuals$start = -1.0;
+    @Unique private long qwervisuals$lastNano;
+    @Unique private float qwervisuals$smooth;
+
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void qwervisuals$renderCustom(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+        ci.cancel();
+
+        float prevAlpha = Render2D.alpha;
+        try {
+            double now = FrameSync.time();
+            if (qwervisuals$start < 0.0) qwervisuals$start = now;
+            float since = (float) (now - qwervisuals$start);
+
+            int w = context.getScaledWindowWidth();
+            int h = context.getScaledWindowHeight();
+
+            // --- прозрачность: fade-in при перезагрузке ресурсов, fade-out после завершения
+            long ms = Util.getMeasuringTimeMs();
+
+            // --- завершение загрузки: ванильный render() отменён, поэтому дублируем его логику.
+            //     Условие reloadCompleteTime == -1 исключает двойной вызов, если её уже выполнил tick().
+            if (reloading && reloadStartTime == -1L) reloadStartTime = ms;
+            if (reloadCompleteTime == -1L && reload.isComplete()
+                    && (!reloading || (reloadStartTime > -1L && ms - reloadStartTime >= 1000L))) {
+                try {
+                    reload.throwException();
+                    exceptionHandler.accept(Optional.empty());
+                } catch (Throwable t) {
+                    exceptionHandler.accept(Optional.of(t));
+                }
+                reloadCompleteTime = ms;
+                if (client.currentScreen != null) {
+                    client.currentScreen.init(client,
+                            client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
+                }
+            }
+            // --- после fade-out снимаем оверлей, иначе он блокирует ввод в меню
+      if (reloadCompleteTime > -1L && ms - reloadCompleteTime >= 1000L) {
                 client.setOverlay(null);
             }
             float fadeOut = reloadCompleteTime > -1L
