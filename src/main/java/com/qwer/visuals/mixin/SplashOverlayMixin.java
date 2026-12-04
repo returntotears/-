@@ -79,12 +79,12 @@ public abstract class SplashOverlayMixin {
                 }
                 reloadCompleteTime = ms;
                 if (client.currentScreen != null) {
-                    client.currentScreen.init(client,
+                    client.currentScreen.init(
                             client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
                 }
             }
             // --- после fade-out снимаем оверлей, иначе он блокирует ввод в меню
-      if (reloadCompleteTime > -1L && ms - reloadCompleteTime >= 1000L) {
+        if (reloadCompleteTime > -1L && ms - reloadCompleteTime >= 1000L) {
                 client.setOverlay(null);
             }
             float fadeOut = reloadCompleteTime > -1L
