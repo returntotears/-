@@ -2,13 +2,15 @@ package com.qwer.visuals.mixin;
 
 import com.qwer.visuals.gui.ClickGuiScreen;
 import com.qwer.visuals.module.HudModule;
-import com.qwer.visuals.module.Module;
 import com.qwer.visuals.module.ModuleManager;
 import com.qwer.visuals.util.Render2D;
 import com.qwer.visuals.util.ThemeManager;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screen.Screen;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,65 +18,69 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+/**
+ * Перетаскивание HUD-модулей прямо из чата:
+ * ЛКМ по модулю - тащить, ПКМ - открыть ClickGUI.
+ * Перетаскивание и отпускание отслеживаются в render() (опрос кнопки мыши), поэтому
+ * не нужно вешаться на mouseDragged/mouseReleased, которых у ChatScreen может не быть.
+ */
 @Mixin(ChatScreen.class)
-public class ChatScreenMixin {
+public abstract class ChatScreenMixin {
+
     @Unique
-    private HudModule draggingModule = null;
+    private HudModule qwervisuals$dragging;
 
     @Inject(method = "render", at = @At("TAIL"))
-    private void onRender(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        int accent = ThemeManager.get().getAnimatedColor(0, 180);
-        for (Module module : ModuleManager.get().getModules()) {
-            if (module instanceof HudModule hud && hud.isEnabled()) {
-                float x = hud.getX();
-                float y = hud.getY();
-                float w = hud.getWidth();
-                float h = hud.getHeight();
-                boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-                int borderColor = (hovered || draggingModule == hud) ? accent : 0x66FFFFFF;
-                Render2D.drawRoundedOutline(context, x - 2, y - 2, w + 4, h + 4, 4f, 1f, borderColor);
+    private void qwervisuals$renderHudFrames(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        // --- перетаскивание: пока ЛКМ зажата - двигаем, отпустили - сохраняем
+        if (qwervisuals$dragging != null) {
+            long window = MinecraftClient.getInstance().getWindow().getHandle();
+            boolean down = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            if (down) {
+                qwervisuals$dragging.dragTo(mouseX, mouseY);
+            } else {
+                qwervisuals$dragging.endDrag();
+                qwervisuals$dragging = null;
             }
+        }
+
+        // --- рамки вокруг перетаскиваемых HUD-модулей
+        ThemeManager tm = ThemeManager.get();
+        HudModule[] list = ModuleManager.hudModules();
+        for (int i = 0; i < list.length; i++) {
+            HudModule hud = list[i];
+            if (!hud.isEnabled() || !hud.draggable() || hud.hudW() <= 0) continue;
+            boolean hovered = hud.hit(mouseX, mouseY);
+            int color = (hovered || qwervisuals$dragging == hud)
+                    ? tm.getAnimatedColor(i, 0xB4)
+                    : 0x66FFFFFF;
+            Render2D.border(context, hud.hudX() - 2, hud.hudY() - 2, hud.hudW() + 4, hud.hudH() + 4, 4, color);
         }
     }
 
-    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-    private void onMouseClicked(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
-        for (Module module : ModuleManager.get().getModules()) {
-            if (module instanceof HudModule hud && hud.isEnabled()) {
-                float x = hud.getX();
-                float y = hud.getY();
-                float w = hud.getWidth();
-                float h = hud.getHeight();
-                if (mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h) {
-                    if (button == 0) {
-                        draggingModule = hud;
-                        hud.startDrag((float) mouseX, (float) mouseY);
-                        cir.setReturnValue(true);
-                        return;
-                    } else if (button == 1) {
-                        MinecraftClient.getInstance().setScreen(new ClickGuiScreen());
-                        cir.setReturnValue(true);
-                        return;
-                    }
+    @Inject(
+            method = "mouseClicked(Lnet/minecraft/client/gui/Click;Z)Z",
+            at = @At("HEAD"), cancellable = true, require = 0)
+    private void qwervisuals$onMouseClicked(Click click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
+        int mx = (int) click.x();
+        int my = (int) click.y();
+        int button = click.button();
+
+        HudModule[] list = ModuleManager.hudModules();
+        for (int i = list.length - 1; i >= 0; i--) {
+            HudModule hud = list[i];
+            if (!hud.isEnabled() || !hud.draggable() || !hud.hit(mx, my)) continue;
+
+            if (button == 0) {
+                if (hud.startDrag(mx, my)) {
+                    qwervisuals$dragging = hud;
+                    cir.setReturnValue(true);
                 }
+            } else if (button == 1) {
+                MinecraftClient.getInstance().setScreen(new ClickGuiScreen((Screen) (Object) this));
+                cir.setReturnValue(true);
             }
-        }
-    }
-
-    @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
-    private void onMouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY, CallbackInfoReturnable<Boolean> cir) {
-        if (draggingModule != null && button == 0) {
-            draggingModule.dragTo((float) mouseX, (float) mouseY);
-            cir.setReturnValue(true);
-        }
-    }
-
-    @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
-    private void onMouseReleased(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
-        if (draggingModule != null && button == 0) {
-            draggingModule.endDrag();
-            draggingModule = null;
-            cir.setReturnValue(true);
+            return;
         }
     }
 }
