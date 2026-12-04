@@ -1,26 +1,38 @@
-name: Build Qwer Visuals
+name: build
 
 on:
   push:
-    branches: [ main ]
+  pull_request:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
-      - name: Setup Gradle
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle 9.2.0
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.0'
-      - name: Build with Gradle
+          gradle-version: 9.2.0
+
+      - name: Build
         run: gradle build
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: qwervisuals
+          path: build/libs/*.jar
+          if-no-files-found: error
+
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
