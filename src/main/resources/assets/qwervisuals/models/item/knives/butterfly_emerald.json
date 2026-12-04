@@ -1,0 +1,7 @@
+{
+  "parent": "qwervisuals:item/knives/butterfly",
+  "textures": {
+    "0": "qwervisuals:item/knives/emerald",
+    "particle": "qwervisuals:item/knives/emerald"
+  }
+}

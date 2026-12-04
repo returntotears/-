@@ -1,0 +1,7 @@
+{
+  "parent": "qwervisuals:item/knives/karambit",
+  "textures": {
+    "0": "qwervisuals:item/knives/obsidian",
+    "particle": "qwervisuals:item/knives/obsidian"
+  }
+}

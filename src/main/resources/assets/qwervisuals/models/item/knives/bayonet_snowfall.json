@@ -1,0 +1,7 @@
+{
+  "parent": "qwervisuals:item/knives/bayonet",
+  "textures": {
+    "0": "qwervisuals:item/knives/snowfall",
+    "particle": "qwervisuals:item/knives/snowfall"
+  }
+}

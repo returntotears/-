@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "qwervisuals",
+  "version": "${version}",
+  "name": "Qwer Visuals",
+  "description": "Liquid Glass visuals: custom main menu, ClickGUI and HUD.",
+  "authors": ["Qwer"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.qwer.visuals.QwerVisualsClient"]
+  },
+  "mixins": ["qwervisuals.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

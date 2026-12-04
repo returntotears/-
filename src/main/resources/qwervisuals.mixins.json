@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.qwer.visuals.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [],
+  "client": [
+    "TitleScreenMixin",
+    "ChatScreenMixin",
+    "HeldItemRendererMixin",
+    "SplashOverlayMixin",
+    "InGameOverlayRendererMixin",
+    "InGameHudMixin",
+    "BossBarHudMixin",
+    "GameRendererMixin",
+    "AbstractClientPlayerEntityMixin",
+    "WorldRendererMixin",
+    "ParticleManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
